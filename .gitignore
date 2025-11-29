@@ -1,0 +1,10 @@
+# Ignore the virtual environment folder
+venv/
+__pycache__/
+
+# Ignore Environment Variables (API Keys) - NEVER UPLOAD THIS
+.env
+
+# Ignore IDE settings
+.vscode/
+.idea/

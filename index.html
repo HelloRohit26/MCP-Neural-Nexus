@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MCP Neural Nexus | v3.0</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Lucide Icons for beautiful SVG icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #050505;
+            --panel-bg: rgba(20, 20, 25, 0.7);
+            --border: rgba(255, 255, 255, 0.1);
+            --primary: #00f2ff; /* Cyan Neon */
+            --secondary: #7000ff; /* Purple Neon */
+            --text-main: #ffffff;
+            --text-dim: #888888;
+            --danger: #ff2a2a;
+            --success: #00ff88;
+        }
+
+        * { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--primary) var(--bg-dark); }
+
+        body {
+            margin: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            overflow: hidden; /* Prevent body scroll, we scroll panels */
+            height: 100vh;
+            display: flex;
+        }
+
+        /* --- ANIMATED BACKGROUND --- */
+        #neural-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at center, #0a0a12 0%, #000000 100%);
+        }
+
+        /* --- LAYOUT --- */
+        .sidebar {
+            width: 260px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid var(--border);
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            z-index: 10;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 30px;
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            grid-template-rows: auto 1fr;
+            gap: 20px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        /* --- TYPOGRAPHY & COMPONENTS --- */
+        h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.5px; }
+        
+        .brand {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 1.2rem;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 40px;
+            text-shadow: 0 0 10px rgba(0, 242, 255, 0.5);
+        }
+
+        .status-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            padding: 4px 8px;
+            border-radius: 4px;
+            background: rgba(0, 255, 136, 0.1);
+            color: var(--success);
+            border: 1px solid rgba(0, 255, 136, 0.2);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .status-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; box-shadow: 0 0 8px var(--success); animation: pulse 2s infinite; }
+
+        @keyframes pulse { 0% { opacity: 0.5; } 50% { opacity: 1; } 100% { opacity: 0.5; } }
+
+        /* --- CARDS & PANELS --- */
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            transition: transform 0.2s, border-color 0.2s;
+        }
+        
+        .glass-panel:hover { border-color: rgba(255, 255, 255, 0.2); }
+
+        /* --- FORMS --- */
+        .input-group { margin-bottom: 15px; position: relative; }
+        
+        label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            margin-bottom: 6px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        input, textarea, select {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--border);
+            color: white;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: 'Inter', sans-serif;
+            transition: all 0.3s;
+        }
+
+        input:focus, textarea:focus, select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 10px rgba(0, 242, 255, 0.1);
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--secondary), #5000b8);
+            color: white;
+            box-shadow: 0 4px 15px rgba(112, 0, 255, 0.3);
+        }
+        .btn-primary:hover { filter: brightness(1.2); transform: translateY(-1px); }
+
+        .btn-ghost {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dim);
+        }
+        .btn-ghost:hover { border-color: var(--primary); color: var(--primary); }
+
+        /* --- MEMORY LIST --- */
+        .feed-container {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .memory-feed {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+            margin-top: 10px;
+        }
+
+        .memory-card {
+            background: rgba(255,255,255,0.03);
+            border-left: 3px solid var(--border);
+            padding: 15px;
+            margin-bottom: 12px;
+            border-radius: 0 6px 6px 0;
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .memory-card:hover {
+            background: rgba(255,255,255,0.06);
+            border-left-color: var(--primary);
+            transform: translateX(5px);
+        }
+
+        .tag {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 10px;
+            background: rgba(255,255,255,0.1);
+            color: var(--text-dim);
+            text-transform: uppercase;
+        }
+        .tag.technical { background: rgba(0, 242, 255, 0.1); color: var(--primary); }
+        .tag.personal { background: rgba(112, 0, 255, 0.1); color: var(--secondary); }
+
+        /* --- TERMINAL --- */
+        .terminal {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: #00ff88;
+            background: #000;
+            border: 1px solid #333;
+            padding: 10px;
+            border-radius: 6px;
+            height: 300px;
+            overflow-y: auto;
+            opacity: 0.8;
+            margin-top: auto; /* Push to bottom of sidebar */
+        }
+        .log-entry { margin-bottom: 4px; display: block; }
+        .log-time { color: #666; margin-right: 8px; }
+
+    </style>
+</head>
+<body>
+
+    <!-- Background Animation -->
+    <canvas id="neural-canvas"></canvas>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div>
+            <div class="brand">
+                <i data-lucide="brain-circuit"></i>
+                MCP NEXUS
+            </div>
+            
+            <div style="margin-bottom: 20px;">
+                <div class="status-badge" id="system-status">
+                    <div class="status-dot"></div> SYSTEM ONLINE
+                </div>
+            </div>
+
+            <div style="color: var(--text-dim); font-size: 0.9rem; margin-bottom: 10px;">
+                <i data-lucide="database" style="width: 14px; display:inline;"></i> Vector DB Stats
+            </div>
+            <h2 id="stat-count" style="font-size: 2rem; color: white; margin-bottom: 5px;">0</h2>
+            <span style="font-size: 0.8rem; color: var(--text-dim);">Memories Encoded</span>
+        </div>
+
+        <!-- Terminal Log -->
+        <div class="terminal" id="sys-terminal">
+            <span class="log-entry"><span class="log-time">INIT</span> System initialized...</span>
+            <span class="log-entry"><span class="log-time">CONN</span> Connecting to Pinecone...</span>
+        </div>
+    </div>
+
+    <!-- Main Area -->
+    <div class="main-content">
+        
+        <!-- Input Section -->
+        <div style="grid-column: 1; display: flex; flex-direction: column; gap: 20px;">
+            
+            <!-- Add Memory -->
+            <div class="glass-panel">
+                <h3 style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                    <i data-lucide="pen-tool" size="18"></i> Encode New Memory
+                </h3>
+                <div class="input-group">
+                    <textarea id="mem-content" rows="4" placeholder="Enter raw data for vectorization..."></textarea>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="input-group">
+                        <select id="mem-category">
+                            <option value="general">General</option>
+                            <option value="technical">Technical</option>
+                            <option value="personal">Personal</option>
+                            <option value="work">Work</option>
+                        </select>
+                    </div>
+                    <button class="btn-primary" onclick="saveMemory()">
+                        <i data-lucide="save"></i> ENCODE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Section -->
+            <div class="glass-panel">
+                <h3 style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+                    <i data-lucide="search" size="18"></i> Semantic Retrieval
+                </h3>
+                <div class="input-group">
+                    <input type="text" id="search-query" placeholder="Query the neural net...">
+                </div>
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn-ghost" onclick="searchMemory()">
+                        <i data-lucide="search"></i> SEARCH
+                    </button>
+                    <button class="btn-ghost" onclick="loadAllMemories()" style="width: auto;">
+                        <i data-lucide="refresh-cw"></i>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+        <!-- === PASTE THIS NEW CHAT SECTION BELOW THE SEARCH SECTION === -->
+
+<div class="glass-panel" style="display: flex; flex-direction: column; height: 450px;">
+    <h3 style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px; color: var(--success);">
+        <i data-lucide="message-square" size="18"></i> Neural Chat
+    </h3>
+    
+    <!-- Chat History Window -->
+    <div id="chat-history" style="flex: 1; background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 6px; padding: 15px; overflow-y: auto; margin-bottom: 15px; font-size: 0.9rem; display: flex; flex-direction: column; gap: 10px;">
+        <div style="color: var(--text-dim); text-align: center; margin-top: auto; margin-bottom: auto; font-style: italic;">
+            <i data-lucide="bot" style="margin-bottom: 5px;"></i><br>
+            "I am ready. Ask me about your stored memories."
+        </div>
+    </div>
+
+    <!-- Chat Input -->
+    <div class="input-group" style="margin-bottom: 0;">
+        <div style="display: flex; gap: 10px;">
+            <input type="text" id="chat-input" placeholder="Ask Gemini..." onkeypress="handleEnter(event)" style="border-color: var(--success);">
+            <button class="btn-primary" onclick="sendMessage()" style="width: auto; background: var(--success); box-shadow: 0 4px 15px rgba(0, 255, 136, 0.3);">
+                <i data-lucide="send"></i>
+            </button>
+        </div>
+    </div>
+</div>
+
+        <!-- Memory Stream (Right Column) -->
+        <div class="glass-panel feed-container">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <h3>Memory Stream</h3>
+                <span style="font-size: 0.7rem; color: var(--text-dim);">LIVE FEED</span>
+            </div>
+            <div id="memory-list" class="memory-feed">
+                <!-- Memories go here -->
+                <div style="text-align: center; margin-top: 10px; color: var(--text-dim);">
+                    <i data-lucide="loader-2" class="spin"></i> Connecting to cortex...
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+    // --- 1. INITIALIZATION ---
+    lucide.createIcons();
+    const API_URL = "http://127.0.0.1:8000";
+    const terminal = document.getElementById('sys-terminal');
+
+    // --- 2. LOGGING SYSTEM ---
+    function log(type, msg) {
+        const time = new Date().toLocaleTimeString('en-US', { hour12: false, hour: "numeric", minute: "numeric", second: "numeric" });
+        const entry = document.createElement('div');
+        entry.className = 'log-entry';
+        entry.innerHTML = `<span class="log-time">${time}</span> <span style="color: ${type === 'ERR' ? '#ff2a2a' : type === 'SUCC' ? '#00ff88' : '#00f2ff'}">[${type}]</span> ${msg}`;
+        terminal.appendChild(entry);
+        terminal.scrollTop = terminal.scrollHeight;
+    }
+
+    // --- 3. API FUNCTIONS ---
+
+    window.onload = async () => {
+        log('INIT', 'Initializing Neural Interface...');
+        checkSystemHealth();
+        loadAllMemories();
+        initParticles();
+    };
+
+    async function checkSystemHealth() {
+        try {
+            await fetch(`${API_URL}/`);
+            document.getElementById('system-status').innerHTML = `<div class="status-dot"></div> SYSTEM ONLINE`;
+            log('SYS', 'Backend connection established.');
+        } catch (e) {
+            document.getElementById('system-status').innerHTML = `<div class="status-dot" style="background:red; box-shadow:none;"></div> OFFLINE`;
+            log('ERR', 'Cannot reach backend server.');
+        }
+    }
+
+    async function loadAllMemories() {
+        const list = document.getElementById('memory-list');
+        
+        try {
+            const response = await fetch(`${API_URL}/memories/all`);
+            const memories = await response.json();
+            log('NET', `Retrieved ${memories.length} vector objects.`);
+            document.getElementById('stat-count').innerText = memories.length;
+            renderList(memories);
+        } catch (error) {
+            list.innerHTML = `<p style="color: var(--danger); text-align:center;">❌ Connection Lost</p>`;
+            log('ERR', 'Failed to load memories.');
+        }
+    }
+
+    async function saveMemory() {
+        const content = document.getElementById('mem-content').value;
+        const category = document.getElementById('mem-category').value;
+
+        if(!content) { log('WARN', 'Input empty. Aborted.'); return; }
+
+        log('TX', 'Encoding vector...');
+        
+        try {
+            const response = await fetch(`${API_URL}/memories/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content, category })
+            });
+            const result = await response.json();
+            
+            if(result.status === 'success') {
+                log('SUCC', `Memory encoded. ID: ${result.id.substring(0,8)}...`);
+                document.getElementById('mem-content').value = ""; // Clear
+                loadAllMemories();
+            }
+        } catch (error) {
+            log('ERR', 'Save failed. Check console.');
+        }
+    }
+
+    async function searchMemory() {
+        const query = document.getElementById('search-query').value;
+        if(!query) return loadAllMemories();
+
+        log('SEARCH', `Querying: "${query}"`);
+
+        try {
+            const response = await fetch(`${API_URL}/memories/search`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ query, top_k: 5 })
+            });
+            const memories = await response.json();
+            log('RES', `Found ${memories.length} semantic matches.`);
+            renderList(memories, true);
+        } catch (error) {
+            log('ERR', 'Search failed.');
+        }
+    }
+
+    async function deleteMemory(id) {
+        if(!confirm("Purge this memory vector?")) return;
+        
+        try {
+            log('DEL', `Purging ID: ${id}...`);
+            await fetch(`${API_URL}/memories/${id}`, { method: 'DELETE' });
+            loadAllMemories();
+        } catch (error) {
+            log('ERR', 'Delete failed.');
+        }
+    }
+
+    function renderList(memories, isSearch = false) {
+        const list = document.getElementById('memory-list');
+        list.innerHTML = "";
+
+        if(memories.length === 0) {
+            list.innerHTML = '<div style="text-align: center; color: var(--text-dim); margin-top: 20px;">Void. No data found.</div>';
+            return;
+        }
+
+        memories.forEach(mem => {
+            const scoreBadge = isSearch 
+                ? `<span style="color: var(--success); font-size: 0.7rem; margin-left: auto;">${(mem.score * 100).toFixed(1)}% MATCH</span>` 
+                : '';
+            
+            const html = `
+                <div class="memory-card">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                        <span class="tag ${mem.category}">${mem.category}</span>
+                        <span style="font-size: 0.7rem; color: var(--text-dim); font-family: monospace;">${mem.timestamp || 'UNKNOWN'}</span>
+                    </div>
+                    <div style="font-size: 0.95rem; line-height: 1.4; color: #ddd; margin-bottom: 10px;">
+                        ${mem.text}
+                    </div>
+                    <div style="display: flex; align-items: center; justify-content: space-between;">
+                        ${scoreBadge}
+                        <button onclick="deleteMemory('${mem.id}')" style="width: auto; padding: 4px 8px; background: transparent; color: var(--danger); border: 1px solid var(--border); font-size: 0.7rem;">
+                           PURGE
+                        </button>
+                    </div>
+                </div>
+            `;
+            list.innerHTML += html;
+        });
+    }
+
+    // --- 4. CANVAS PARTICLES (The "Neural" Visual) ---
+    function initParticles() {
+        const canvas = document.getElementById('neural-canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        let particles = [];
+
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        class Particle {
+            constructor() {
+                this.x = Math.random() * width;
+                this.y = Math.random() * height;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.size = Math.random() * 2;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                if (this.x < 0 || this.x > width) this.vx *= -1;
+                if (this.y < 0 || this.y > height) this.vy *= -1;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 242, 255, 0.5)';
+                ctx.fill();
+            }
+        }
+
+        for (let i = 0; i < 50; i++) particles.push(new Particle());
+
+        function animate() {
+            ctx.clearRect(0, 0, width, height);
+            
+            particles.forEach((p, index) => {
+                p.update();
+                p.draw();
+                // Draw connections
+                for (let j = index + 1; j < particles.length; j++) {
+                    const p2 = particles[j];
+                    const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
+                    if (dist < 150) {
+                        ctx.beginPath();
+                        ctx.strokeStyle = `rgba(0, 242, 255, ${1 - dist/150})`;
+                        ctx.lineWidth = 0.5;
+                        ctx.moveTo(p.x, p.y);
+                        ctx.lineTo(p2.x, p2.y);
+                        ctx.stroke();
+                    }
+                }
+            });
+            requestAnimationFrame(animate);
+        }
+        animate();
+    }
+    // --- CHAT LOGIC (Paste this at the bottom of your script) ---
+
+    function handleEnter(e) {
+        if(e.key === 'Enter') sendMessage();
+    }
+
+    async function sendMessage() {
+        const input = document.getElementById('chat-input');
+        const history = document.getElementById('chat-history');
+        const message = input.value;
+        
+        if(!message) return;
+
+        // 1. Remove "System Ready" placeholder if it exists
+        if(history.innerText.includes("I am ready")) history.innerHTML = "";
+
+        // 2. Add USER Message (Right side)
+        const userHtml = `
+            <div style="align-self: flex-end; max-width: 80%;">
+                <div style="background: rgba(0, 255, 136, 0.2); border: 1px solid var(--success); color: white; padding: 8px 12px; border-radius: 12px 12px 0 12px; font-size: 0.9rem;">
+                    ${message}
+                </div>
+            </div>`;
+        history.insertAdjacentHTML('beforeend', userHtml);
+        
+        input.value = ""; // Clear input
+        history.scrollTop = history.scrollHeight; // Auto-scroll
+
+        // 3. Show Loading Spinner (Left side)
+        const loadingId = 'loading-' + Date.now();
+        const loadingHtml = `
+            <div id="${loadingId}" style="align-self: flex-start; color: var(--text-dim); font-size: 0.8rem; display: flex; align-items: center; gap: 6px; margin-left: 5px;">
+                <i data-lucide="loader" class="spin" style="width: 14px;"></i> Thinking...
+            </div>`;
+        history.insertAdjacentHTML('beforeend', loadingHtml);
+        history.scrollTop = history.scrollHeight;
+
+        try {
+            // 4. Send to Gemini
+            log('TX', 'Sending message to LLM...');
+            const response = await fetch(`${API_URL}/chat`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            });
+            
+            const data = await response.json();
+            
+            // 5. Remove Loading
+            document.getElementById(loadingId).remove();
+            
+            // 6. Add AI Response (Left side)
+            let contextBadge = "";
+            if(data.context_used && data.context_used.length > 0) {
+                contextBadge = `<div style="font-size: 0.7rem; color: var(--primary); margin-bottom: 4px; font-family: 'JetBrains Mono';">🧠 Recall: ${data.context_used.length} memories</div>`;
+            }
+
+            const aiHtml = `
+                <div style="align-self: flex-start; max-width: 90%;">
+                    ${contextBadge}
+                    <div style="background: rgba(255,255,255,0.05); border: 1px solid var(--border); padding: 10px 14px; border-radius: 12px 12px 12px 0; color: #e0e0e0; line-height: 1.5;">
+                        ${data.response}
+                    </div>
+                </div>`;
+            
+            history.insertAdjacentHTML('beforeend', aiHtml);
+            log('RX', 'Gemini response received.');
+
+        } catch (error) {
+            document.getElementById(loadingId).innerHTML = `<span style="color: var(--danger);">❌ Error connecting to AI.</span>`;
+            log('ERR', 'Chat failed.');
+        }
+        
+        history.scrollTop = history.scrollHeight;
+        lucide.createIcons(); // Refresh icons for the new chat elements
+    }
+
+    // Add CSS for spinning loader
+    const style = document.createElement('style');
+    style.innerHTML = `
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .spin { animation: spin 1s linear infinite; }
+    `;
+    document.head.appendChild(style);
+</script>
+
+</body>
+</html>
